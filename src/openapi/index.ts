@@ -44,6 +44,8 @@ import {
   writeEnvelope,
   BookingResponseSchema,
   BookingListSchema,
+  CartItemResponseSchema,
+  CartItemListSchema,
   CreateBookingRequestSchema,
   CancelBookingRequestSchema,
   CreateAvailabilityRuleRequestSchema,
@@ -455,8 +457,10 @@ apiRoute({
     "(`guide` | `participant`). The current role is read from THIS bff session (Profile " +
     "Contract v2 — `currentRole` is per-session state, never a Core value or an id_token " +
     "claim); guide and participant share this one endpoint. The " +
-    "guide variant fans out profile + offerings and adds a computed `canPublish` gate " +
-    "(true only when VERIFIED); the participant variant fans out profile + next tour + " +
+    "guide variant fans out profile + offerings + pending booking actions and adds a computed `canPublish` gate " +
+    "(true only when VERIFIED) and `dataAvailability` flags. When an optional read fails, its flag is false; " +
+    "the empty offerings list or zero pending count is a compatibility fallback, not confirmed data. " +
+    "The participant variant fans out profile + next tour + " +
     "upcoming bookings + pending actions (each best-effort). The frontend calls this to render " +
     "`/dashboard`.\n\n" +
     "**Auth:** requires the `ctl_sess` session cookie. Swagger UI can only exercise it if the " +
@@ -466,6 +470,18 @@ apiRoute({
       description: "Dashboard payload, wrapped in the standard success envelope.",
       examples: {
         guide: { summary: "Guide dashboard", value: guideDashboardExample },
+        guidePartial: {
+          summary: "Guide dashboard with unavailable counts",
+          value: {
+            ...guideDashboardExample,
+            data: {
+              ...guideDashboardExample.data,
+              offerings: [],
+              pendingBookingRequests: 0,
+              dataAvailability: { offerings: false, pendingBookingRequests: false },
+            },
+          },
+        },
         participant: { summary: "Participant dashboard", value: participantDashboardExample },
       },
     }),
@@ -642,7 +658,13 @@ const bookingExample = {
 
 const cancelledBookingExample = { ...bookingExample, status: "CANCELLED" };
 
-const cartItemExample = { ...bookingExample, status: "IN_CART" };
+const cartItemExample = {
+  ...bookingExample,
+  status: "DRAFT",
+  guideResponseDeadline: null,
+  cartStatus: "AVAILABLE",
+  currentPrice: { amount: 4200, currency: "USD" },
+};
 
 // POST /v1/bookings
 apiRoute({
@@ -706,9 +728,11 @@ apiRoute({
   tags: ["Booking"],
   summary: "Get the current cart",
   description:
-    "Returns the caller's current cart — bookings not yet checked out — in Contract-A shape.",
+    "Returns the caller's cart — DRAFT bookings not yet checked out — in Contract-A shape. Each " +
+    "item carries a fresh, display-only `cartStatus` and the offering's live `currentPrice`; " +
+    "a cart item never reserves the guide's time.",
   responses: {
-    200: enveloped(BookingListSchema, {
+    200: enveloped(CartItemListSchema, {
       description: "The caller's cart items.",
       example: envelope([cartItemExample]),
     }),
@@ -724,7 +748,7 @@ apiRoute({
   description: "Adds a bookable offering to the caller's cart and returns the new cart item.",
   request: { body: { content: { "application/json": { schema: CreateBookingRequestSchema } } } },
   responses: {
-    200: enveloped(BookingResponseSchema, {
+    200: enveloped(CartItemResponseSchema, {
       description: "The added cart item.",
       example: envelope(cartItemExample),
     }),
@@ -749,7 +773,7 @@ apiRoute({
     }),
   },
   responses: {
-    200: enveloped(BookingListSchema, {
+    200: enveloped(CartItemListSchema, {
       description: "The remaining cart items.",
       example: envelope([{ ...cartItemExample, id: "b2" }]),
     }),
