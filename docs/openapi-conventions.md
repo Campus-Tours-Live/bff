@@ -4,7 +4,7 @@ The BFF documents **Contract A** — the frontend-facing surface it owns — as 
 zod-driven OpenAPI 3.1 spec built in code with `@asteasolutions/zod-to-openapi`. That surface is
 `/auth/*` plus every `/v1` route the BFF serves itself: the aggregation composites
 (`/v1/dashboard`, `/v1/onboarding`) and the reshaped resources (`/v1/bookings*`, `/v1/cart*`,
-`/v1/availability*`, `/v1/offerings/:id/slots`).
+`/v1/availability*`, `/v1/offerings/:id/slots`, `GET /v1/admin/guides`).
 
 Only the **catch-all proxy** is left undocumented: those paths pass through to the Core API
 unchanged, so the Core's own spec is authoritative for them (see the spec's `externalDocs`).

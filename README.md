@@ -274,6 +274,7 @@ src/
 │   ├── bookings/             #   POST /v1/bookings (+ /:id/cancel) — reshape of Core /bookings
 │   ├── cart/                 #   GET/POST/DELETE /v1/cart* — reshape of Core /cart (DRAFT bookings)
 │   ├── availability/         #   guide availability CRUD + resolved read + participant slots
+│   ├── admin/                #   GET /v1/admin/guides — guide applications (ADMIN)
 │   ├── public-tours/         #   anonymous marketplace discovery (tour catalog + single tour)
 │   └── _shared/              #   withSession + withMutation, CoreClient, reshapeBooking, writeOpts,
 │                             #   envelope, reauth, errors, types
@@ -393,6 +394,7 @@ How a failed refresh is classified matters, because the two outcomes are opposit
 | `GET\|POST /v1/availability/exceptions`, `PATCH\|DELETE /v1/availability/exceptions/:id`, `POST /v1/availability/overrides/replace` | **Reshape** — date-specific overrides (incl. atomic single-day replace) |
 | `GET\|PATCH /v1/availability/settings`                                                                                              | **Reshape** — booking settings (timezone, notice, buffers)              |
 | `GET /v1/offerings/:id/slots`                                                                                                       | **Reshape** — bookable slots for one offering                           |
+| `GET /v1/admin/guides`                                                                                                              | **Reshape** — guide applications (Core enforces ADMIN)                  |
 | `ALL /v1/*` (other)                                                                                                                 | **Proxy** to the Core API — bearer attached, except public reads        |
 
 The composite/reshape routes are mounted under `/v1` **before** the catch-all proxy, so they win

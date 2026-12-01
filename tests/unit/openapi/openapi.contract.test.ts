@@ -160,6 +160,7 @@ describe("OpenAPI contract — drift guard (Express routes ↔ spec)", () => {
         "get /v1/availability/preview",
         "post /v1/availability/preview",
         "get /v1/offerings/{id}/slots",
+        "get /v1/admin/guides",
       ].sort(),
     );
   });
