@@ -63,6 +63,7 @@ import {
   OverrideMultiPreviewRequestSchema,
   OverrideReplaceRequestSchema,
   RulesReplaceRequestSchema,
+  RulesActiveRequestSchema,
   EnrollmentYearRulesSchema,
 } from "./schemas.js";
 import {
@@ -107,6 +108,7 @@ const CoreTourSummarySchema = z.object({
 const CoreTourDetailSchema = CoreTourSummarySchema.extend({
   description: z.string().nullable().openapi({ description: "Public tour description." }),
   languages: z.array(z.string()).openapi({ description: "BCP-47 tour language tags." }),
+  features: z.array(z.string()).openapi({ description: "Selected tour feature codes." }),
   universitySlug: z.string().openapi({ description: "University URL-safe slug." }),
   universityCity: z.string().nullable().openapi({ description: "University city." }),
   universityRegion: z.string().nullable().openapi({ description: "University region or state." }),
@@ -188,6 +190,7 @@ const tourDetailExample = {
   ...tourSummaryExample,
   description: "A student-led walk through North Coast University's most popular landmarks.",
   languages: ["en-US"],
+  features: ["Q_AND_A"],
   universitySlug: "north-coast",
   universityCity: "Arcata",
   universityRegion: "CA",
@@ -454,8 +457,10 @@ apiRoute({
     "(`guide` | `participant`). The current role is read from THIS bff session (Profile " +
     "Contract v2 — `currentRole` is per-session state, never a Core value or an id_token " +
     "claim); guide and participant share this one endpoint. The " +
-    "guide variant fans out profile + offerings and adds a computed `canPublish` gate " +
-    "(true only when VERIFIED); the participant variant fans out profile + next tour + " +
+    "guide variant fans out profile + offerings + pending booking actions and adds a computed `canPublish` gate " +
+    "(true only when VERIFIED) and `dataAvailability` flags. When an optional read fails, its flag is false; " +
+    "the empty offerings list or zero pending count is a compatibility fallback, not confirmed data. " +
+    "The participant variant fans out profile + next tour + " +
     "upcoming bookings + pending actions (each best-effort). The frontend calls this to render " +
     "`/dashboard`.\n\n" +
     "**Auth:** requires the `ctl_sess` session cookie. Swagger UI can only exercise it if the " +
@@ -465,6 +470,18 @@ apiRoute({
       description: "Dashboard payload, wrapped in the standard success envelope.",
       examples: {
         guide: { summary: "Guide dashboard", value: guideDashboardExample },
+        guidePartial: {
+          summary: "Guide dashboard with unavailable counts",
+          value: {
+            ...guideDashboardExample,
+            data: {
+              ...guideDashboardExample.data,
+              offerings: [],
+              pendingBookingRequests: 0,
+              dataAvailability: { offerings: false, pendingBookingRequests: false },
+            },
+          },
+        },
         participant: { summary: "Participant dashboard", value: participantDashboardExample },
       },
     }),
@@ -1021,6 +1038,47 @@ apiRoute({
         "invalid (including a window crossing midnight). Overlapping or touching windows are " +
         "NOT a 422 — they are coalesced (merged) into disjoint rules and the replace succeeds " +
         "(200). Rejected before any mutation, so prior rules are left intact.",
+    ),
+  },
+});
+
+// POST /v1/availability/rules/active
+apiRoute({
+  method: "post",
+  path: "/v1/availability/rules/active",
+  tags: ["Availability"],
+  summary: "Turn one weekday's availability on or off",
+  description:
+    "Sets EVERY one of the guide's recurring rules for a single `dayOfWeek` to `active` in one " +
+    "Core transaction: all of them change or none do, so the weekly editor's Available / " +
+    "Unavailable toggle can never leave a multi-rule day half-flipped. Rules are never deleted, " +
+    "so turning the day back on restores the same ranges. Activating merges ranges with the " +
+    "same effective dates; overlapping ranges with different, overlapping effective dates are a " +
+    "422 raised before any change. A day already in the requested state, or with no rules, is a " +
+    "no-op. `data` is all of the day's rules afterwards (active and inactive); bookings left " +
+    "outside the guide's availability are reported in `affectedBookings` (a warning list, not an " +
+    "error). A Core 4xx relays VERBATIM.",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: RulesActiveRequestSchema,
+          example: { dayOfWeek: 1, active: false },
+        },
+      },
+    },
+  },
+  responses: {
+    200: envelopedWrite(z.array(AvailabilityRuleResponseSchema), {
+      description: "All of the weekday's rules after the toggle, plus any bookings affected.",
+      example: writeEnvelope([{ ...ruleExample, active: false }], [affectedBookingExample]),
+    }),
+    422: problem422(
+      "AVAILABILITY_RULE_VALIDATION",
+      "Validation failed",
+      "dayOfWeek missing or out of range (0-6), active missing, or turning the day on would " +
+        "overlap two of its ranges that cover different, overlapping dates. Rejected before any " +
+        "change, so the day is left exactly as it was.",
     ),
   },
 });

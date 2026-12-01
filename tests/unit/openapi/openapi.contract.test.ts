@@ -87,6 +87,25 @@ type Operation = {
 const HTTP_METHODS = ["get", "post", "put", "delete", "patch", "head", "options", "trace"];
 const paths = openapiSpec.paths ?? {};
 
+describe("Guide dashboard availability contract", () => {
+  it("publishes the pending count and its availability metadata", () => {
+    const schemas = openapiSpec.components?.schemas;
+    expect(schemas?.GuideDashboard).toMatchObject({
+      properties: {
+        pendingBookingRequests: { type: "integer", minimum: 0 },
+        dataAvailability: { $ref: "#/components/schemas/GuideDashboardAvailability" },
+      },
+    });
+    expect(schemas?.GuideDashboardAvailability).toMatchObject({
+      required: expect.arrayContaining(["offerings", "pendingBookingRequests"]),
+      properties: {
+        offerings: { type: "boolean" },
+        pendingBookingRequests: { type: "boolean" },
+      },
+    });
+  });
+});
+
 /** Enumerate every documented operation as (method, path, operation). */
 function operations(): { method: string; path: string; op: Operation }[] {
   const out: { method: string; path: string; op: Operation }[] = [];
@@ -130,6 +149,7 @@ describe("OpenAPI contract — drift guard (Express routes ↔ spec)", () => {
         "patch /v1/availability/rules/{id}",
         "delete /v1/availability/rules/{id}",
         "post /v1/availability/rules/replace",
+        "post /v1/availability/rules/active",
         "post /v1/availability/overrides/replace",
         "get /v1/availability/exceptions",
         "post /v1/availability/exceptions",
@@ -203,6 +223,7 @@ describe("OpenAPI contract — public /v1 discovery operations", () => {
       expect.arrayContaining([
         "description",
         "languages",
+        "features",
         "universitySlug",
         "universityCity",
         "universityRegion",
@@ -212,6 +233,28 @@ describe("OpenAPI contract — public /v1 discovery operations", () => {
     expect(Object.keys(catalogSchema.properties?.meta?.properties ?? {})).toEqual(
       expect.arrayContaining(["requestId", "timestamp"]),
     );
+    expect(detail.responses["200"]?.content?.["application/json"]?.example).toMatchObject({
+      data: { languages: ["en-US"], features: ["Q_AND_A"] },
+    });
+  });
+
+  it("documents guide offering languages and features with populated examples", () => {
+    expect(openapiSpec.components?.schemas?.Offering).toMatchObject({
+      properties: {
+        languages: { type: "array", items: { type: "string" }, example: ["en-US"] },
+        features: { type: "array", items: { type: "string" }, example: ["Q_AND_A"] },
+      },
+    });
+    const dashboard = paths["/v1/dashboard"]?.get as Operation;
+    expect(dashboard.responses["200"]?.content?.["application/json"]?.examples).toMatchObject({
+      guide: {
+        value: {
+          data: {
+            offerings: [expect.objectContaining({ languages: ["en-US"], features: ["Q_AND_A"] })],
+          },
+        },
+      },
+    });
   });
 
   it("documents the anonymous no-store UTC availability preview", () => {
