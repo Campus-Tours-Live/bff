@@ -64,6 +64,8 @@ import {
   OverrideReplaceRequestSchema,
   RulesReplaceRequestSchema,
   EnrollmentYearRulesSchema,
+  AdminGuideApplicationPageSchema,
+  GuideApplicationStatusEnum,
 } from "./schemas.js";
 import {
   apiRoute,
@@ -1297,6 +1299,69 @@ apiRoute({
   },
 });
 
+// --- Admin (CTL-142) ---
+
+// GET /v1/admin/guides
+apiRoute({
+  method: "get",
+  path: "/v1/admin/guides",
+  tags: ["Admin"],
+  summary: "List guide applications",
+  description:
+    "A page of guide applications, oldest first. `PENDING` (Core's default) lists only " +
+    "applications that can be decided. Query parameters are forwarded to Core unchanged. " +
+    "Core enforces the ADMIN role. Use `userId` with " +
+    "`POST /v1/admin/guides/{userId}/decision`, which is proxied to Core.",
+  request: {
+    query: z.object({
+      status: GuideApplicationStatusEnum.optional().openapi({
+        description: "Application status to list. Core defaults to `PENDING`.",
+        example: "PENDING",
+      }),
+      page: z.number().int().optional().openapi({
+        description: "Zero-based page index. Core defaults to 0.",
+        example: 0,
+      }),
+      limit: z.number().int().optional().openapi({
+        description: "Page size. Core defaults to 20 and keeps it between 1 and 50.",
+        example: 20,
+      }),
+    }),
+  },
+  responses: {
+    200: enveloped(AdminGuideApplicationPageSchema, {
+      description: "A page of guide applications.",
+      example: envelope({
+        items: [
+          {
+            userId: "a1a2c3d4-0000-4000-8000-000000000001",
+            displayName: "Maya Chen",
+            email: "maya@example.com",
+            status: "PENDING",
+            submittedAt: "2026-11-20T18:30:00Z",
+            universities: [
+              {
+                universityId: "c1a2c3d4-0000-4000-8000-000000000003",
+                name: "University of Michigan",
+                schoolEmail: "maya@umich.edu",
+                degree: "Bachelor's Degree",
+                major: "History",
+                verificationStatus: "PENDING",
+              },
+            ],
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+      }),
+    }),
+    403: upstreamErrorProblem(403, "Caller is not an ADMIN"),
+    422: upstreamErrorProblem(422, "Unknown status, or a page or limit that is not a number"),
+  },
+});
+
 const overridePreviewExample = {
   days: [
     {
@@ -1674,6 +1739,7 @@ export const openapiSpec = generator.generateDocument({
         "validation rules).",
     },
     { name: "Booking", description: "Participant booking and cart operations." },
+    { name: "Admin", description: "Admin review of guide applications." },
     {
       name: "Availability",
       description:
