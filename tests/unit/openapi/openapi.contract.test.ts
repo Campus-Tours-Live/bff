@@ -238,6 +238,18 @@ describe("OpenAPI contract — public /v1 discovery operations", () => {
     });
   });
 
+  it("documents the optional price bounds on the public tour catalog", () => {
+    const catalog = paths["/v1/tours"]?.get as {
+      parameters?: { name: string; in: string; required?: boolean }[];
+    };
+    const byName = Object.fromEntries((catalog.parameters ?? []).map((p) => [p.name, p]));
+
+    expect(byName.minPriceCents).toMatchObject({ in: "query" });
+    expect(byName.maxPriceCents).toMatchObject({ in: "query" });
+    expect(byName.minPriceCents?.required).toBeFalsy();
+    expect(byName.maxPriceCents?.required).toBeFalsy();
+  });
+
   it("documents guide offering languages and features with populated examples", () => {
     expect(openapiSpec.components?.schemas?.Offering).toMatchObject({
       properties: {

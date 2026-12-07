@@ -299,6 +299,13 @@ apiRoute({
         .openapi({ description: "University UUID filter." }),
       topic: z.string().optional().openapi({ description: "Tour topic-code filter." }),
       q: z.string().optional().openapi({ description: "Free-text search query." }),
+      minPriceCents: z.coerce.number().int().nonnegative().optional().openapi({
+        description:
+          "Minimum price in cents, inclusive. Omit for no lower bound. Must not exceed maxPriceCents.",
+      }),
+      maxPriceCents: z.coerce.number().int().nonnegative().optional().openapi({
+        description: "Maximum price in cents, inclusive. Omit for no upper bound.",
+      }),
       sort: z
         .enum(["RECOMMENDED", "PRICE_ASC", "PRICE_DESC", "RATING"])
         .optional()
