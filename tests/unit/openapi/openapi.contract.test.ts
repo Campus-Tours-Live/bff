@@ -142,12 +142,14 @@ describe("OpenAPI contract — drift guard (Express routes ↔ spec)", () => {
         "get /v1/cart",
         "post /v1/cart/items",
         "delete /v1/cart/items/{id}",
+        "delete /v1/cart",
         "post /v1/cart/checkout",
         "get /v1/availability/rules",
         "post /v1/availability/rules",
         "patch /v1/availability/rules/{id}",
         "delete /v1/availability/rules/{id}",
         "post /v1/availability/rules/replace",
+        "post /v1/availability/rules/active",
         "post /v1/availability/overrides/replace",
         "get /v1/availability/exceptions",
         "post /v1/availability/exceptions",
@@ -235,6 +237,18 @@ describe("OpenAPI contract — public /v1 discovery operations", () => {
     expect(detail.responses["200"]?.content?.["application/json"]?.example).toMatchObject({
       data: { languages: ["en-US"], features: ["Q_AND_A"] },
     });
+  });
+
+  it("documents the optional price bounds on the public tour catalog", () => {
+    const catalog = paths["/v1/tours"]?.get as {
+      parameters?: { name: string; in: string; required?: boolean }[];
+    };
+    const byName = Object.fromEntries((catalog.parameters ?? []).map((p) => [p.name, p]));
+
+    expect(byName.minPriceCents).toMatchObject({ in: "query" });
+    expect(byName.maxPriceCents).toMatchObject({ in: "query" });
+    expect(byName.minPriceCents?.required).toBeFalsy();
+    expect(byName.maxPriceCents?.required).toBeFalsy();
   });
 
   it("documents guide offering languages and features with populated examples", () => {
