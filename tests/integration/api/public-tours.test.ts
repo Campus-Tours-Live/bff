@@ -62,6 +62,16 @@ describe("public tour discovery", () => {
     expect(headers["X-Request-Id"]).toBeDefined();
   });
 
+  it("relays the price bounds to Core verbatim", async () => {
+    const mock = mockCoreByPath({ "/tours": coreTourOk([tourSummary]) });
+
+    const res = await request(app).get("/v1/tours?minPriceCents=3000&maxPriceCents=7000");
+
+    expect(res.status).toBe(200);
+    const [url] = mock.mock.calls[0]!;
+    expect(String(url)).toBe("http://core.test/tours?minPriceCents=3000&maxPriceCents=7000");
+  });
+
   it("proxies an individual tour without a BFF session or bearer token", async () => {
     const tourId = tourSummary.id;
     const tourDetail = {
