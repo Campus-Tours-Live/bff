@@ -1488,6 +1488,104 @@ export const UpdateAvailabilitySettingsRequestSchema = AvailabilitySettingsRespo
   updatedAt: true,
 }).partial();
 
+// --- Admin schemas (Contract A, CTL-142) ---
+
+/** Status of a guide application (Core `GuideStatus`). */
+export const GuideApplicationStatusEnum = z.enum(["PENDING", "VERIFIED", "REJECTED"]);
+
+/** A university on a guide application. */
+export const AdminGuideApplicationUniversitySchema = registry.register(
+  "AdminGuideApplicationUniversity",
+  z
+    .object({
+      universityId: z.string().openapi({
+        description: "University id.",
+        example: "c1a2c3d4-0000-4000-8000-000000000003",
+      }),
+      name: z
+        .string()
+        .openapi({ description: "University name.", example: "University of Michigan" }),
+      schoolEmail: z.string().nullable().openapi({
+        description: "School email given for verification.",
+        example: "maya@umich.edu",
+      }),
+      degree: z.string().nullable().openapi({
+        description: "Degree.",
+        example: "Bachelor's Degree",
+      }),
+      major: z.string().nullable().openapi({ description: "Major.", example: "History" }),
+      verificationStatus: z.enum(["PENDING", "VERIFIED", "REJECTED", "EXPIRED"]).openapi({
+        description: "Verification status at this university.",
+        example: "PENDING",
+      }),
+    })
+    .openapi("AdminGuideApplicationUniversity", {
+      description: "A university the guide submitted for verification.",
+    }),
+);
+
+/** One guide application, limited to what an admin needs to decide it. */
+export const AdminGuideApplicationSchema = registry.register(
+  "AdminGuideApplication",
+  z
+    .object({
+      userId: z.string().openapi({
+        description: "The guide's user id. Use it with `POST /v1/admin/guides/{userId}/decision`.",
+        example: "a1a2c3d4-0000-4000-8000-000000000001",
+      }),
+      displayName: z
+        .string()
+        .openapi({ description: "The applicant's display name.", example: "Maya Chen" }),
+      email: z.string().nullable().openapi({
+        description: "The applicant's account email.",
+        example: "maya@example.com",
+      }),
+      status: GuideApplicationStatusEnum.openapi({
+        description: "Guide application status.",
+        example: "PENDING",
+      }),
+      submittedAt: z.string().openapi({
+        description: "When the application was submitted, canonical UTC `Z` (CTL-49).",
+        example: "2026-11-20T18:30:00Z",
+      }),
+      universities: z.array(AdminGuideApplicationUniversitySchema).openapi({
+        description:
+          "Universities submitted for verification. Ones that were never submitted are left out.",
+      }),
+    })
+    .openapi("AdminGuideApplication", {
+      description: "A guide application, with only the details needed to decide it.",
+    }),
+);
+
+/** `GET /v1/admin/guides`: a page of guide applications. */
+export const AdminGuideApplicationPageSchema = registry.register(
+  "AdminGuideApplicationPage",
+  z
+    .object({
+      items: z
+        .array(AdminGuideApplicationSchema)
+        .openapi({ description: "Applications on this page, oldest first." }),
+      page: z
+        .number()
+        .int()
+        .nonnegative()
+        .openapi({ description: "Zero-based page index.", example: 0 }),
+      size: z.number().int().positive().openapi({ description: "Page size.", example: 20 }),
+      totalElements: z
+        .number()
+        .int()
+        .nonnegative()
+        .openapi({ description: "Matching applications across all pages.", example: 1 }),
+      totalPages: z
+        .number()
+        .int()
+        .nonnegative()
+        .openapi({ description: "Number of pages (0 when there are none).", example: 1 }),
+    })
+    .openapi("AdminGuideApplicationPage", { description: "A page of guide applications." }),
+);
+
 /** A single resolved bookable window: an absolute UTC instant interval (CTL-49). Shared shape
  *  for the resolved-availability read's `occurrences` and the participant slots read. */
 export const AvailabilityOccurrenceSchema = registry.register(
