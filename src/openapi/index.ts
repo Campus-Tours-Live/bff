@@ -308,6 +308,18 @@ apiRoute({
       maxPriceCents: z.coerce.number().int().nonnegative().optional().openapi({
         description: "Maximum price in cents, inclusive. Omit for no upper bound.",
       }),
+      durationMin: z
+        .array(
+          z
+            .number()
+            .int()
+            .openapi({ enum: [30, 45, 60, 90] }),
+        )
+        .optional()
+        .openapi({
+          description:
+            "Tour durations in minutes (repeat the param, or use a comma list). A tour matches any of them. Omit for no duration filter.",
+        }),
       sort: z
         .enum(["RECOMMENDED", "PRICE_ASC", "PRICE_DESC", "RATING"])
         .optional()
