@@ -642,18 +642,28 @@ describe("coreProxy (/v1/* passthrough)", () => {
   });
 
   /**
-   * CTL-137 — Core serves a guide's public profile (CTL-124) and tours (CTL-133) anonymously, so
-   * the BFF must too. Matched narrowly: exactly `/guides/{id}` and `/guides/{id}/tours`; every
-   * other guide route (the private `/guide/**` workspace, other `/guides/{id}/…` subresources)
-   * still requires a session.
+   * CTL-137 / CTL-144 — Core serves a guide's public profile (CTL-124), tours (CTL-133) and the
+   * guide and offering review lists (CTL-111) anonymously, so the BFF must too. Matched narrowly:
+   * exactly `/guides/{id}`, `/guides/{id}/tours`, `/guides/{id}/reviews` and
+   * `/offerings/{id}/reviews`; every other guide or offering route (the private `/guide/**`
+   * workspace, other subresources, any write) still requires a session.
    */
-  describe("public guide routes — /v1/guides/{id} and /v1/guides/{id}/tours", () => {
+  describe("public guide and review routes — /v1/guides/{id}[/tours|/reviews], /v1/offerings/{id}/reviews", () => {
     const GUIDE = { id: "g1", displayName: "Maya Chen" };
     const TOURS = { items: [], page: 0, size: 12, totalElements: 0, totalPages: 0 };
+    const REVIEWS = { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 };
+    const PUBLIC_CORE = {
+      "/guides/g1": coreOk(GUIDE),
+      "/guides/g1/tours": coreOk(TOURS),
+      "/guides/g1/reviews": coreOk(REVIEWS),
+      "/offerings/o1/reviews": coreOk(REVIEWS),
+    };
 
     it.each([
       ["/v1/guides/g1", "/guides/g1", GUIDE],
       ["/v1/guides/g1/tours?page=1&limit=12", "/guides/g1/tours?page=1&limit=12", TOURS],
+      ["/v1/guides/g1/reviews?page=0&size=10", "/guides/g1/reviews?page=0&size=10", REVIEWS],
+      ["/v1/offerings/o1/reviews?page=1", "/offerings/o1/reviews?page=1", REVIEWS],
     ])("GET %s is forwarded anonymously (no session, no bearer)", async (path, corePath, body) => {
       const mock = mockCoreByPath({ [corePath.split("?")[0]!]: coreOk(body) });
 
@@ -668,17 +678,19 @@ describe("coreProxy (/v1/* passthrough)", () => {
       ).toBeUndefined();
     });
 
-    it.each(["/v1/guides/g1", "/v1/guides/g1/tours"])(
-      "HEAD %s is public too, so a prefetch cannot log anyone out",
-      async (path) => {
-        mockCoreByPath({ "/guides/g1": coreOk(GUIDE), "/guides/g1/tours": coreOk(TOURS) });
+    it.each([
+      "/v1/guides/g1",
+      "/v1/guides/g1/tours",
+      "/v1/guides/g1/reviews",
+      "/v1/offerings/o1/reviews",
+    ])("HEAD %s is public too, so a prefetch cannot log anyone out", async (path) => {
+      mockCoreByPath(PUBLIC_CORE);
 
-        const res = await request(app).head(path);
+      const res = await request(app).head(path);
 
-        expect(res.status).toBe(200);
-        expect(res.headers["auth-required"]).toBeUndefined();
-      },
-    );
+      expect(res.status).toBe(200);
+      expect(res.headers["auth-required"]).toBeUndefined();
+    });
 
     it("a signed-in visitor is still forwarded without their token (public read)", async () => {
       const mock = mockCoreByPath({ "/guides/g1": coreOk(GUIDE) });
@@ -692,10 +704,14 @@ describe("coreProxy (/v1/* passthrough)", () => {
 
     it.each([
       ["GET", "/v1/guides"],
-      ["GET", "/v1/guides/g1/reviews"],
+      ["GET", "/v1/guides/g1/reviews/extra"],
       ["GET", "/v1/guides/g1/tours/extra"],
       ["GET", "/v1/guide/profile"],
+      ["GET", "/v1/offerings/o1/reviews/extra"],
+      ["GET", "/v1/offerings/reviews"],
       ["POST", "/v1/guides/g1"],
+      ["POST", "/v1/guides/g1/reviews"],
+      ["POST", "/v1/offerings/o1/reviews"],
     ])(
       "%s %s still requires a session (401 + Auth-Required, no Core call)",
       async (method, path) => {

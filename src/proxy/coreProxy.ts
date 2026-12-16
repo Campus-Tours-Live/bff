@@ -35,10 +35,15 @@ function splitRaw(req: Request): { rawPath: string; rawQuery: string } {
     : { rawPath: req.originalUrl.slice(0, q), rawQuery: req.originalUrl.slice(q) };
 }
 
-/** A public guide's profile (`/guides/{id}`, CTL-124) and their tours (`/guides/{id}/tours`,
- *  CTL-133), matched exactly: one id segment and nothing else, so the private guide workspace
- *  (`/guide/**`) and any other `/guides/{id}/…` subresource still need a session (CTL-137). */
-const PUBLIC_GUIDE_PATH = /^\/guides\/[^/]+(?:\/tours)?$/;
+/** A public guide's profile (`/guides/{id}`, CTL-124), their tours (`/guides/{id}/tours`,
+ *  CTL-133) and their published reviews (`/guides/{id}/reviews`, CTL-111), matched exactly: one id
+ *  segment and nothing else, so the private guide workspace (`/guide/**`) and any other
+ *  `/guides/{id}/…` subresource still need a session (CTL-137, CTL-144). */
+const PUBLIC_GUIDE_PATH = /^\/guides\/[^/]+(?:\/(?:tours|reviews))?$/;
+
+/** An offering's published reviews (`/offerings/{id}/reviews`, CTL-111), matched exactly. Other
+ *  `/offerings/{id}/…` routes are unaffected (CTL-144). */
+const PUBLIC_OFFERING_REVIEWS_PATH = /^\/offerings\/[^/]+\/reviews$/;
 
 function isPublicGet(req: Request): boolean {
   if (req.method !== "GET" && req.method !== "HEAD") return false;
@@ -53,7 +58,8 @@ function isPublicGet(req: Request): boolean {
     // prefetcher's metadata request would log the user out.
     path === "/universities" ||
     path.startsWith("/universities/") ||
-    PUBLIC_GUIDE_PATH.test(path)
+    PUBLIC_GUIDE_PATH.test(path) ||
+    PUBLIC_OFFERING_REVIEWS_PATH.test(path)
   );
 }
 
