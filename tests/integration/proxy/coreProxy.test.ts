@@ -662,7 +662,7 @@ describe("coreProxy (/v1/* passthrough)", () => {
     it.each([
       ["/v1/guides/g1", "/guides/g1", GUIDE],
       ["/v1/guides/g1/tours?page=1&limit=12", "/guides/g1/tours?page=1&limit=12", TOURS],
-      ["/v1/guides/g1/reviews?page=0&size=10", "/guides/g1/reviews?page=0&size=10", REVIEWS],
+      ["/v1/guides/g1/reviews?page=0&limit=10", "/guides/g1/reviews?page=0&limit=10", REVIEWS],
       ["/v1/offerings/o1/reviews?page=1", "/offerings/o1/reviews?page=1", REVIEWS],
     ])("GET %s is forwarded anonymously (no session, no bearer)", async (path, corePath, body) => {
       const mock = mockCoreByPath({ [corePath.split("?")[0]!]: coreOk(body) });
