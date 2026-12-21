@@ -320,6 +320,13 @@ apiRoute({
           description:
             "Tour durations in minutes (repeat the param, or use a comma list). A tour matches any of them. Omit for no duration filter.",
         }),
+      language: z
+        .array(z.string().openapi({ example: "es" }))
+        .optional()
+        .openapi({
+          description:
+            "Language tags (BCP-47, e.g. en-US, es; repeat the param, or use a comma list). A tour matches if it offers any of them; matching is on the full tag, so en-US does not match en-GB. Omit for no language filter. A malformed tag returns 422.",
+        }),
       sort: z
         .enum(["RECOMMENDED", "PRICE_ASC", "PRICE_DESC", "RATING"])
         .optional()

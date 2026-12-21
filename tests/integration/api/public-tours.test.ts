@@ -82,6 +82,16 @@ describe("public tour discovery", () => {
     expect(String(url)).toBe("http://core.test/tours?durationMin=30&durationMin=45");
   });
 
+  it("relays repeated languages to Core verbatim", async () => {
+    const mock = mockCoreByPath({ "/tours": coreTourOk([tourSummary]) });
+
+    const res = await request(app).get("/v1/tours?language=es&language=zh");
+
+    expect(res.status).toBe(200);
+    const [url] = mock.mock.calls[0]!;
+    expect(String(url)).toBe("http://core.test/tours?language=es&language=zh");
+  });
+
   it("proxies an individual tour without a BFF session or bearer token", async () => {
     const tourId = tourSummary.id;
     const tourDetail = {
