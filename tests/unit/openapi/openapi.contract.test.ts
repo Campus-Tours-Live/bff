@@ -264,6 +264,19 @@ describe("OpenAPI contract — public /v1 discovery operations", () => {
     expect(duration?.required).toBeFalsy();
   });
 
+  it("documents the optional language filter on the public tour catalog", () => {
+    const catalog = paths["/v1/tours"]?.get as {
+      parameters?: { name: string; in: string; required?: boolean; schema?: object }[];
+    };
+    const language = catalog.parameters?.find((p) => p.name === "language");
+
+    expect(language).toMatchObject({
+      in: "query",
+      schema: { type: "array", items: { type: "string" } },
+    });
+    expect(language?.required).toBeFalsy();
+  });
+
   it("documents guide offering languages and features with populated examples", () => {
     expect(openapiSpec.components?.schemas?.Offering).toMatchObject({
       properties: {
